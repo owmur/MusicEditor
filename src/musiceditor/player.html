@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blind listening · MusicEditor</title>
+<style>
+:root{color-scheme:dark;--bg:#141611;--panel:#20241d;--border:#454b3e;--text:#f3f3e9;--muted:#bac1b3;--lime:#deed9f;--mint:#b2ddc8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:790px;margin:auto;padding:clamp(24px,5vw,54px) clamp(15px,4vw,32px) 36px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+h1{font:500 clamp(44px,7vw,64px)/1.05 "Instrument Serif",Georgia,serif;letter-spacing:-.045em;margin:0}
+h2,p{margin:0}
+h2{font-size:23px;font-weight:600}
+.sub,.muted{color:var(--muted)}
+.song{font-size:14px;margin-bottom:5px}
+.progress{padding:6px 11px;border:1px solid var(--border);border-radius:18px;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px}
+progress{width:100%;height:4px;display:block;accent-color:var(--lime);margin:0 0 19px;appearance:none;border:0;border-radius:6px;background:var(--border)}
+progress::-webkit-progress-bar{background:var(--border);border-radius:6px}progress::-webkit-progress-value{background:var(--lime);border-radius:6px}progress::-moz-progress-bar{background:var(--lime);border-radius:6px}
+.match{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 16px}
+.card,.winner{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:clamp(13px,3vw,23px)}
+.card[data-active="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.card[data-slot="A"]{--accent:var(--lime)}.card[data-slot="B"]{--accent:var(--mint)}
+.cardtop{min-height:23px;display:flex;align-items:center;justify-content:space-between;gap:6px}.role{font-size:13px;color:var(--muted)}
+.letter{font:500 clamp(48px,8vw,74px)/1.15 "Instrument Serif",Georgia,serif;letter-spacing:-.055em;color:var(--accent);margin:0 0 13px}
+button,a{font:inherit}button{color:inherit;cursor:pointer;padding:9px 13px;border:1px solid var(--border);border-radius:6px;background:transparent;line-height:1.25}
+button:disabled{opacity:.4;cursor:default}a{color:var(--lime);text-underline-offset:3px}
+button:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:3px}
+.card button{display:block;width:100%}.listen{background:#2c3228}.keep{margin-top:8px;background:var(--accent);border-color:var(--accent);color:#1c2318;font-weight:650}
+.controls,.row,footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.controls{justify-content:space-between;margin:16px 0 10px}
+.segment{display:inline-flex;gap:2px;border:1px solid var(--border);border-radius:7px;padding:2px}.segment button{border:0;padding:6px 10px;font-size:14px}
+.segment button[aria-pressed="true"]{background:#444c3a;color:white}
+#sequence,#hearWinner{background:#e9ebde;color:#22291e;font-weight:620;border-color:#e9ebde}
+audio{display:block;width:100%;height:42px}
+.now{font-size:13px;min-height:18px;color:var(--muted);margin:12px 0 5px}
+footer{margin-top:22px;padding-top:15px;border-top:1px solid var(--border);font-size:14px;justify-content:space-between}
+footer button{font-size:14px}
+#reference{font-size:14px}
+#notice{color:var(--lime);font-size:14px;margin-top:8px}
+.winner{margin:14px 0 16px}
+.winner h2{font:500 40px/1.2 "Instrument Serif",Georgia,serif}.winner p{margin:6px 0 14px}
+[hidden]{display:none!important}
+@media(max-width:475px){.match{gap:7px}.card{padding:11px}.role{font-size:11px}.progress{font-size:12px}header{align-items:flex-end}.controls{align-items:flex-start}.card button{padding:9px 4px}.sub{font-size:14px}}
+.song{font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:12px;color:var(--mint);margin-bottom:15px}
+#scores{margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px;table-layout:fixed}
+th,td{font-variant-numeric:tabular-nums;text-align:right;border-bottom:1px solid var(--border);padding:10px 3px}
+th:first-child,td:first-child{text-align:left;width:44%;overflow-wrap:anywhere}
+tr[data-winner=true]{color:var(--lime)}
+#scores p{font-size:14px}
+#method{overflow-wrap:anywhere}
+@media(max-width:420px){h1{font-size:36px}.song{font-size:10px}table{font-size:12px}.progress{font-size:11px}.winner h2{font-size:30px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><p class="song muted">MusicEditor &nbsp; / &nbsp; Blind listening</p><h1>Pick a take</h1></div><p class="progress" id="round" aria-live="polite"></p></header>
+<progress id="progress" aria-label="Completed rounds"></progress>
+<p class="sub" id="instruction">Listen to both takes. Keep the closer match to the original. Your pick stays for the next round.</p>
+<section id="match" class="match" aria-label="Current matchup">
+<article class="card" data-slot="A"><div class="cardtop"><span class="role"></span></div><h2 class="letter">A</h2><button class="listen">Listen to A</button><button class="keep">Keep A</button></article>
+<article class="card" data-slot="B"><div class="cardtop"><span class="role"></span></div><h2 class="letter">B</h2><button class="listen">Listen to B</button><button class="keep">Keep B</button></article>
+</section>
+<section id="result" class="winner" hidden aria-label="Tournament winner">
+<h2 id="winner"></h2><p id="method"></p><div class="row"><button id="hearWinner">Play winner</button><a id="full" download>Save winning mix ↓</a></div>
+</section>
+<div class="controls"><div class="row"><button id="sequence">Play A then B</button><button id="reference">Hear original</button></div>
+<div class="segment" role="group" aria-label="Listening mode"><button id="mix">In the song</button><button id="vocals">Vocals only</button></div></div>
+<p class="now" id="track" aria-live="polite"></p><div id="deck"></div><p id="notice" role="status" hidden></p>
+<footer><button id="undo">Undo last pick</button><button id="reset">Shuffle and restart</button></footer>
+<section id="scores" hidden>
+<h2>What you heard</h2>
+<table>
+<thead><tr><th>Take</th><th>Pitch error</th><th>Voiced coverage</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<p class="muted">Pitch error uses frames voiced in both clips. Coverage shows how much of the voiced original could be compared.</p>
+</section>
+</main>
+<script>
+const report = __REPORT__;
+const setups = report.takes;
+// Cue the edit with enough surrounding music to hear the joins.
+const cue = Math.max(0, report.region_s[0] - 0.75);
+const outPoint = report.region_s[1] + 0.75;
+const key = 'musiceditor-v1-__SESSION__';
+const byId = id => document.getElementById(id);
+const cards = [...document.querySelectorAll('.card')];
+const count = setups.length;
+const rounds = count - 1;
+const takeName = take => 'Take ' + String(take + 1).padStart(2, '0');
+const fileId = take => String(take + 1).padStart(2, '0');
+function shuffledOrder() {
+  const order = Array.from({length: count}, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+// Replaying the choices also restores which side the returning pick occupied.
+function currentPair(order, votes) {
+  const pair = order.slice(0, 2);
+  for (const [index, slot] of votes.entries()) {
+    if (index + 2 < order.length) pair[1 - slot] = order[index + 2];
+  }
+  return pair;
+}
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved && Array.isArray(saved.order) && saved.order.length === count &&
+        new Set(saved.order).size === count && saved.order.every(x => Number.isInteger(x) && x >= 0 && x < count) &&
+        Array.isArray(saved.votes) && saved.votes.length <= rounds && saved.votes.every(x => x === 0 || x === 1)) {
+      return {order: saved.order, votes: saved.votes, solo: saved.solo === true};
+    }
+  } catch {}
+  return {order: shuffledOrder(), votes: [], solo: false};
+}
+const state = load();
+function notice(message) {
+  byId('notice').hidden = !message;
+  byId('notice').textContent = message;
+}
+function save() {
+  try { localStorage.setItem(key, JSON.stringify(state)); }
+  catch { notice('Progress can be kept only while this page is open in this browser.'); }
+}
+const done = () => state.votes.length === rounds;
+const side = i => i === 0 ? 'A' : 'B';
+let pair, slot, activeAudio, sequence = false;
+const cache = new Map();
+function labelFor(i) {
+  if (i === -1) return 'Original';
+  return done() ? takeName(pair[i]) : 'Take ' + side(i);
+}
+function fileFor(i) {
+  const label = i === -1 ? 'reference' : fileId(pair[i]);
+  return (state.solo ? 'solo/' : 'mix/') + label + '.wav';
+}
+function getAudio(file) {
+  if (cache.has(file)) return cache.get(file);
+  const audio = document.createElement('audio');
+  audio.preload = 'auto';
+  audio.controls = true;
+  audio.src = file;
+  function advance() {
+    if (audio !== activeAudio || !sequence) return;
+    if (slot === 0) play(1, cue, true);
+    else {
+      sequence = false;
+      audio.pause();
+    }
+  }
+  audio.addEventListener('ended', advance);
+  audio.addEventListener('timeupdate', () => {
+    if (audio.currentTime >= outPoint) advance();
+  });
+  audio.addEventListener('error', () => {
+    if (audio === activeAudio) notice('This excerpt could not load. Keep index.html beside the mix and solo folders.');
+  });
+  cache.set(file, audio);
+  return audio;
+}
+function showTrack() {
+  cards.forEach((c, i) => {c.dataset.active = String(i === slot);});
+  byId('track').textContent = labelFor(slot) + ' · ' + (state.solo ? 'Vocals only' : 'In the song');
+}
+let generation = 0;
+function play(nextSlot, at, shouldPlay) {
+  const token = ++generation;
+  if (activeAudio) activeAudio.pause();
+  slot = nextSlot;
+  const audio = getAudio(fileFor(slot));
+  activeAudio = audio;
+  byId('deck').replaceChildren(audio);
+  audio.setAttribute('aria-label', labelFor(slot));
+  showTrack();
+  const seek = () => {
+    if (token !== generation) return;
+    audio.currentTime = Math.min(at, Math.max(0, audio.duration - .02));
+  };
+  if (audio.readyState >= 1) seek();
+  else audio.addEventListener('loadedmetadata', seek, {once:true});
+  if (shouldPlay) audio.play().catch(error => {
+    if (token === generation && error.name !== 'AbortError') notice('Press play in the audio controls to hear this take.');
+  });
+}
+function listen(i) {
+  sequence = false;
+  const position = activeAudio && !activeAudio.paused && slot !== i ? activeAudio.currentTime : cue;
+  play(i, position, true);
+}
+function refresh() {
+  sequence = false;
+  pair = currentPair(state.order, state.votes);
+  const previous = state.votes.at(-1);
+  const round = state.votes.length + 1;
+  byId('round').textContent = done() ? rounds + (rounds === 1 ? ' round complete' : ' rounds complete') : 'Round ' + round + ' of ' + rounds;
+  byId('progress').max = rounds;
+  byId('progress').value = state.votes.length;
+  byId('instruction').hidden = done();
+  byId('match').hidden = done();
+  byId('sequence').hidden = done();
+  byId('result').hidden = !done();
+  byId('undo').disabled = !state.votes.length;
+  cards.forEach((c, i) => {
+    c.querySelector('.cardtop').hidden = previous === undefined;
+    c.querySelector('.role').textContent = previous === undefined ? '' : previous === i ? 'Your last pick' : 'New challenger';
+  });
+  if (!done()) {
+    byId('winner').textContent = '';
+    byId('method').textContent = '';
+    byId('full').removeAttribute('href');
+  }
+  if (done()) {
+    const number = pair[previous];
+    byId('winner').textContent = 'Your winner is ' + takeName(number);
+    byId('method').textContent = setups[number].name;
+    byId('full').href = 'mix/' + fileId(number) + '.wav';
+  }
+  byId('scores').hidden = !done();
+  if (done()) showResults(pair[previous]);
+  else byId('rows').replaceChildren();
+  updateMode();
+  // Reset to the edit at each matchup. Only the two competitors and reference stay preloaded.
+  const slots = done() ? [previous, -1] : [0, 1, -1];
+  play(done() ? previous : 0, cue, false);
+  preload(slots);
+}
+function preload(slots) {
+  const files = new Set(slots.map(fileFor));
+  for (const [file, audio] of cache) {
+    if (!files.has(file)) {audio.pause(); audio.removeAttribute('src'); audio.load(); cache.delete(file);}
+  }
+  for (const file of files) getAudio(file);
+}
+function updateMode() {
+  byId('mix').setAttribute('aria-pressed', String(!state.solo));
+  byId('vocals').setAttribute('aria-pressed', String(state.solo));
+}
+function setMode(solo) {
+  if (state.solo === solo) return;
+  const time = activeAudio.currentTime, playing = !activeAudio.paused && !activeAudio.ended;
+  state.solo = solo;
+  save();
+  updateMode();
+  play(slot, time, playing);
+  preload(done() ? [state.votes.at(-1), -1] : [0, 1, -1]);
+}
+cards.forEach((c, i) => {
+  c.querySelector('.listen').onclick = () => listen(i);
+  c.querySelector('.keep').onclick = event => {
+    if (done() || event.detail > 1) return;
+    state.votes.push(i);
+    save();
+    refresh();
+    if (done()) byId('hearWinner').focus();
+  };
+});
+function showResults(winner) {
+  const body = byId('rows');
+  body.replaceChildren();
+  setups.forEach((take, i) => {
+    const row = body.insertRow();
+    row.dataset.winner = String(i === winner);
+    row.insertCell().textContent = fileId(i) + ' · ' + take.name;
+    row.insertCell().textContent = take.pitch_cents === null ? '—' : take.pitch_cents.toFixed(1) + ' cents';
+    row.insertCell().textContent = take.coverage_pct === null ? '—' : take.coverage_pct.toFixed(1) + '%';
+  });
+}
+byId('reset').onclick = () => {
+  if (state.votes.length && !confirm('Clear your picks and start a new round?')) return;
+  state.order = shuffledOrder();
+  state.votes = [];
+  save();
+  refresh();
+};
+byId('sequence').onclick = () => {sequence = true; play(0, cue, true);};
+byId('reference').onclick = () => listen(-1);
+byId('hearWinner').onclick = () => listen(state.votes.at(-1));
+byId('undo').onclick = () => {
+  if (!state.votes.length) return;
+  state.votes.pop(); save(); refresh();
+};
+byId('mix').onclick = () => setMode(false);
+byId('vocals').onclick = () => setMode(true);
+refresh();
+save();
+</script></body></html>

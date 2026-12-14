@@ -1,0 +1,19 @@
+take,method,timing_mae_ms,pitch_median_abs_cents,voiced_coverage_pct
+01,SoulX-Singer · hook reference,11.10,9.38,88.07
+02,SoulX-Singer → AuK,60.17,84.54,79.13
+03,"AuK · continuous, timing and pitch corrected",10.09,18.54,92.64
+04,Vevo2 · synthetic hum and text,65.29,34.60,79.52
+05,Vevo2 · conversion of timing-corrected AuK,8.84,27.47,86.48
+06,SoulX-Singer · continuous melody,11.24,8.67,91.05
+07,"AuK · separate lines, timing and pitch corrected",7.52,18.05,90.06
+08,Timing-corrected AuK → kNN-SVC,10.40,8.29,78.93
+09,SoulX-Singer → Seed-VC,11.89,19.24,90.46
+10,AuK · continuous performance,163.96,114.92,77.34
+11,Timing-corrected AuK → Seed-VC,12.22,21.22,90.66
+12,YingMusic-Singer-Plus · synthetic hum,144.88,48.50,86.08
+13,SoulX-Singer · note score,36.00,26.71,82.50
+14,Timing-corrected AuK → SoulX-SVC,11.00,13.05,89.86
+15,SoulX-Singer → kNN-SVC,13.44,9.15,80.32
+16,AuK · two performances,64.69,92.30,79.13
+17,YingMusic-Singer-Plus · sung guide,18.55,32.79,91.65
+18,SoulX-Singer → SoulX-SVC,11.46,8.80,91.45
