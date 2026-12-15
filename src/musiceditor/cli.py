@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .benchmark import benchmark, format_benchmark
 from .demo import make_demo
 from .lyrics import audit, format_audit
 from .session import render
@@ -21,8 +22,18 @@ def main():
     lyrics.add_argument("reference", type=Path, help="Intended lyrics, one line per phrase")
     lyrics.add_argument("transcript", type=Path, help="Plain text from a listener or transcriber")
     lyrics.add_argument("--json", action="store_true", help="Emit the report as JSON")
+    bench = commands.add_parser("benchmark", help="Measure timing and pitch on synthetic exports")
+    bench.add_argument("--json", action="store_true", help="Emit all measurements as JSON")
     args = parser.parse_args()
     try:
+        if args.command == "benchmark":
+            results = benchmark()
+            print(
+                json.dumps(results, allow_nan=False, indent=2)
+                if args.json
+                else format_benchmark(results)
+            )
+            return
         if args.command == "check-lyrics":
             result = audit(
                 args.reference.read_text(encoding="utf-8"),

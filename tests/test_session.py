@@ -90,3 +90,20 @@ def test_names_are_data_in_player(manifest, tmp_path):
     page = render(manifest, tmp_path / "untrusted").read_text()
     assert text not in page
     assert page.count("</script>") == 1
+
+
+def test_non_silent_context_survives_across_both_joins(manifest, tmp_path):
+    path = manifest.parent / "lead.wav"
+    lead, rate = sf.read(path)
+    time = np.arange(len(lead)) / rate
+    lead += 0.025 * np.cos(2 * np.pi * 173 * time)
+    sf.write(path, lead, rate, subtype="PCM_24")
+    folder = render(manifest, tmp_path / "voiced").parent
+    ref, _ = sf.read(folder / "solo" / "reference.wav")
+    a, b = round(0.5 * rate), round(3.5 * rate)
+    assert abs(ref[a, 0]) > 0.01 and abs(ref[b - 1, 0]) > 0.01
+    for path in (folder / "solo").glob("[0-9]*.wav"):
+        audio, _ = sf.read(path)
+        np.testing.assert_array_equal(audio[: a + 1], ref[: a + 1])
+        np.testing.assert_array_equal(audio[b - 1 :], ref[b - 1 :])
+        assert not np.array_equal(audio[a:b], ref[a:b])

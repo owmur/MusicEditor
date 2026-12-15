@@ -7,6 +7,7 @@ import numpy as np
 import soundfile as sf
 
 RATE = 24000
+LATE = [0.48, 1.01, 1.56, 2.09, 2.67]
 
 
 def lead(centers, detune, brightness):
@@ -36,35 +37,39 @@ def accompaniment():
     return audio * np.clip((4 - time) * 20, 0, 1)[:, None]
 
 
-def make_demo(folder: Path):
+def make_example(folder: Path, centers, detune, *, demo=False):
+    """Write a common reference and the same input under three processing conditions."""
     folder.mkdir(parents=True)
     reference = [0.35, 0.87, 1.42, 1.91, 2.53]
-    late = [0.48, 1.01, 1.56, 2.09, 2.67]
     vocal = np.pad(lead(reference, 0, 1), RATE // 2)
-    for name, data in [
-        ("lead", vocal),
-        ("backing", accompaniment()),
-        ("late", lead(late, -1.3, 1)),
-        ("bright", lead(reference, 0.48, 1.65)),
-    ]:
-        sf.write(folder / f"{name}.wav", data, RATE, subtype="PCM_24")
+    source = "late.wav" if demo else "source.wav"
+    assets = {"lead.wav": vocal, "backing.wav": accompaniment(), source: lead(centers, detune, 1)}
+    takes = [
+        {"name": "Late and flat" if demo else "Uncorrected", "file": source},
+        {"name": "Timing correction", "file": source, "centers_s": centers},
+        {
+            "name": "Timing and pitch correction",
+            "file": source,
+            "centers_s": centers,
+            "match_pitch": True,
+        },
+    ]
+    if demo:
+        assets["bright.wav"] = lead(reference, 0.48, 1.65)
+        takes.append({"name": "Brighter tone", "file": "bright.wav"})
+    for name, data in assets.items():
+        sf.write(folder / name, data, RATE, subtype="PCM_24")
     spec = {
         "vocal": "lead.wav",
         "backing": "backing.wav",
         "region_s": [0.5, 3.5],
         "centers_s": reference,
-        "takes": [
-            {"name": "Late and flat", "file": "late.wav"},
-            {"name": "Timing correction", "file": "late.wav", "centers_s": late},
-            {
-                "name": "Timing and pitch correction",
-                "file": "late.wav",
-                "centers_s": late,
-                "match_pitch": True,
-            },
-            {"name": "Brighter tone", "file": "bright.wav"},
-        ],
+        "takes": takes,
     }
     path = folder / "session.json"
     path.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+def make_demo(folder: Path):
+    return make_example(folder, LATE, -1.3, demo=True)

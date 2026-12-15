@@ -24,8 +24,15 @@ jobs:
         run: |
           .venv/bin/ruff check src tests examples
           .venv/bin/ruff format --check src tests examples
-      - name: Run the demo from the installed package
-        run: .venv/bin/music-editor demo demo
+      - name: Exercise the installed CLI outside the checkout
+        run: |
+          editor="$PWD/.venv/bin/music-editor"
+          cd "$RUNNER_TEMP"
+          "$editor" demo demo
+          "$editor" benchmark
+          printf 'first light\na passing train\nthen silence\n' > lyrics.txt
+          printf 'first light then silence\n' > transcript.txt
+          "$editor" check-lyrics lyrics.txt transcript.txt --json
       - name: Run audio and browser tests
         env:
           BROWSER_CHANNEL: chrome
