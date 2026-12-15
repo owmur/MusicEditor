@@ -53,3 +53,16 @@ The script pins Torch and TorchAudio 2.8 for the forced alignment API. Its first
 - `phrase_lufs` is measured after crossfading, before the common output gain. The six-millisecond transitions can slightly change loudness. The shared gain is linear.
 
 The player hides names during voting, but anyone inspecting the local files can find them. A winner-stays sequence is order dependent. Treat its result as an editing preference for one session.
+
+## Check the words
+
+A take can follow the melody and still drop a line. Save the intended lyrics as UTF-8 text with one phrase per line. Transcribe the performance separately, without feeding the transcriber the intended words. Remove stage directions and duplicated text from overlapping transcript windows.
+
+```sh
+uv run --no-sync music-editor check-lyrics lyrics.txt transcript.txt
+uv run --no-sync music-editor check-lyrics lyrics.txt transcript.txt --json
+```
+
+The command compares two text files locally. It ignores case, punctuation, apostrophes and numeric Whisper timestamp tags. Spelling and numbers still matter. It aligns all words together, so a skipped phrase can be flagged without shifting the following lines. The JSON includes the original line numbers and counts of substitutions, deletions and insertions. Extra words between lines count against the preceding line. Repeated choruses can have several equally good alignments.
+
+Word error rate is total word edits divided by reference words. It can exceed 100% with enough insertions. Listen to flagged lines before making changes since a transcription error can look like a performance error. Split long documents at the same verse boundary if the alignment exceeds ten million cells.
